@@ -18,7 +18,7 @@ aws-sdk-sns = "1"
 aws-sdk-sqs = "1.115"
 bullmq = { version = "1.5", package = "bullmq-official" }
 futures-util = "0.3"
-jsonwebtoken = { version = "12", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
 lapin = "4.13"
 laravel-rust = { version = "0.1.4", default-features = false, features = [
     "database-postgres",
