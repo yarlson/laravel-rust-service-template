@@ -17,7 +17,7 @@ Compiles to a single high-performance native binary with embedded migrations, ty
 | Shared API Contracts        | `packages/api-contracts`                             | **`crates/api-contracts`** (`service-api-contracts` workspace crate)                                                                       |
 | OpenAPI + Docs UI           | `@fastify/swagger` + `@scalar/fastify-api-reference` | **`utoipa` 6** + **`utoipa-scalar` 0.4** (`/documentation` + `/documentation/internal`)                                                    |
 | Audience / Visibility       | `apiVisibilityPlugin` (`x-api-audience`)             | `resolve_api_audience` + `require_internal_audience` middleware + `User::into_dto(audience)`                                               |
-| Auth (RS256 JWT)            | `@fastify/jwt` + `jwtTokenPlugin`                    | **`jsonwebtoken` 12** (`rust_crypto`) + `verify_jwt` middleware                                                                            |
+| Auth (RS256 JWT)            | `@fastify/jwt` + `jwtTokenPlugin`                    | **`jsonwebtoken` 12** (`aws_lc_rs`) + `verify_jwt` middleware                                                                              |
 | Multi-tier Cache            | `layered-loader` (FIFO + Redis + Pub/Sub)            | **`UserLoader`** (`moka` L1 + `laravel::redis` L2 + Redis Pub/Sub invalidation)                                                            |
 | Background Job Queue        | `bullmq` (Node.js)                                   | **`bullmq-official` 1.5** (`bullmq` crate — identical Lua scripts & Redis format, 100% cross-language wire compatible with Node.js BullMQ) |
 | Scheduled Jobs + Locks      | `toad-scheduler` + `redis-semaphore`                 | **Laravel Rust `#[schedule::tasks]`** + **`laravel::cache::lock`** atomic locks                                                            |
@@ -39,6 +39,7 @@ Compiles to a single high-performance native binary with embedded migrations, ty
 ```text
 AGENTS.md / CLAUDE.md               Agent conventions & workspace command guide
 .agents/skills/                     Domain-adapted skills (Laravel Rust, testing, messaging)
+benchmarks/                         Reproducible oha benchmark harness (Rust vs Node.js)
 Cargo.toml                          Cargo workspace root (edition 2024, rust-version 1.99, strict workspace lints)
 clippy.toml                         Clippy config (no unwrap/expect in production; allowed in tests)
 rust-toolchain.toml                 Pins Rust 1.100.1 + clippy + rustfmt
@@ -145,3 +146,27 @@ REDIS_URL=redis://:sOmE_sEcUrE_pAsS@127.0.0.1:6379 \
 CACHE_STORE=redis \
 cargo test --workspace -- --ignored --nocapture
 ```
+
+---
+
+## Benchmarks (`laravel-rust` vs `node-service-template`)
+
+Measured sequentially on an **Apple M1 Pro (10 cores, 32 GB RAM, macOS arm64)** with **`oha 1.17.0`** (`10s` measured after warmup, 100.00% `200`/`204` responses) against the same local PostgreSQL 18.4 + Redis 7.4 stack, `LOG_LEVEL=warn`, and an identical 4096-bit RS256 JWT. See [`benchmarks/README.md`](benchmarks/README.md) to reproduce with `python3 benchmarks/run.py`.
+
+- **Rust:** `target/release/service` (`rustc 1.100.1`, `laravel-rust 0.1.4`, `mimalloc`, `jsonwebtoken 12` with `aws_lc_rs`)
+- **Node.js:** `NODE_ENV=production node dist/server.js` (`Node.js v26.14.0`, `Fastify 5.12.8`, `fast-jwt` / OpenSSL)
+
+| Scenario / Metric | Rust (`laravel-rust 0.1.4`) | Node.js (`v26.14 + Fastify 5`) | Rust vs Node.js |
+|---|---:|---:|---:|
+| **Cold Start** _(median of 5 spawns → `/live` 200)_ | **214.6 ms** | 1,119.6 ms | **5.2× faster** |
+| **Idle Memory (RSS)** | **29.7 MB** | 309.3 MB | **10.4× less RAM** |
+| **Artifact Footprint** | **82.1 MB** _(single binary)_ | 767.8 MB _(`dist` + `node_modules`)_ | **9.4× smaller** |
+| **S1 `GET /live`** _(c=64)_ — Throughput | **68,201 RPS** (4.09M RPM) | 31,341 RPS (1.88M RPM) | **2.18×** |
+| **S1 `GET /live`** — p50 / p99 / Avg CPU / Peak RSS | **0.82 ms** / **2.94 ms** / 293.6% / **53.2 MB** | 1.81 ms / 4.36 ms / 115.0% / 585.6 MB | **2.2× p50, 11.0× less RAM** |
+| **S2 `GET /users/:id`** _(JWT + L1/L2 cache, c=64)_ — Throughput | **33,496 RPS** (2.01M RPM) | 9,148 RPS (549K RPM) | **3.66×** |
+| **S2 `GET /users/:id`** — p50 / p99 / Avg CPU / Peak RSS | **1.66 ms** / **6.63 ms** / 406.8% / **57.9 MB** | 6.62 ms / 13.19 ms / 107.2% / 541.2 MB | **4.0× p50, 9.3× less RAM** |
+| **S2 Efficiency** — RPS/core · RPS/MB RSS | 8,234/core · **578.6/MB** | 8,534/core · 16.9/MB | **34.2× RAM density** |
+| **S3 `GET /users/:id` @ fixed 2,000 RPS** _(`--latency-correction`)_ | p50 **0.27 ms**, p95 1.05 ms, p99 3.44 ms, p99.9 8.74 ms, CPU 33.0%, RSS **~57 MB** | p50 0.36 ms, p95 **0.76 ms**, p99 **2.05 ms**, p99.9 **5.57 ms**, CPU **31.2%**, RSS 541 MB | **1.35× p50, 9.5× less RAM** |
+| **S4 `PATCH /users/:id`** _(JWT + PG `UPDATE` + Redis inval., c=32)_ | **6,026 RPS** (362K RPM), p50 **4.97 ms**, p99 **10.44 ms**, CPU 182.2%, RSS **51.5 MB** | 4,109 RPS (247K RPM), p50 7.14 ms, p99 18.24 ms, CPU 101.5%, RSS 453.7 MB | **1.47× RPS, 8.8× less RAM** |
+
+> Single-core RS256-heavy read efficiency is comparable (`8,234` vs `8,534 RPS/core`), while a single Rust process scales across cores within **58 MB RSS** to reach **2.01M RPM** — matching that throughput with Node.js requires **4 pods (~2.16 GB RSS)**, a **~37× memory reduction** at equal throughput.

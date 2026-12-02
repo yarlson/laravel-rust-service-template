@@ -9,4 +9,5 @@ apps/*/scripts/keys/
 apps/*/storage/logs/*.log
 apps/*/storage/app/*.sqlite*
 coverage/
+benchmarks/results/
 .DS_Store
