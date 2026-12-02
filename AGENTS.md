@@ -49,7 +49,7 @@ This is a production-ready, domain-modular backend microservice template built o
 - Keep handlers lean and resource-oriented (`index`, `store`, `show`, `update`, `destroy`), delegating business logic to domain services (`UserService`) and pushing async work into `jobs/` or `consumers/`.
 - Enforce fail-closed API visibility (`ApiAudience::from_header`): never expose internal routes or internal-only DTO fields (`internalNote`) unless `x-api-audience` is literally `"internal"`.
 - Follow strict workspace Rust hygiene: never use `.unwrap()` or `.expect()` in production code (recover from `RwLock` poisoning with `PoisonError::into_inner`, propagate structured `thiserror::Error` types), prefer borrowing/moving (`into_dto`) over `.clone()`, document `# Errors` on public fallible APIs, and keep `service-api-contracts` 100% documented with runnable doc-tests.
-- Write expressive, direct, idiomatic Rust without speculative abstractions. Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
+- Write expressive, direct, idiomatic Rust without speculative abstractions. Use comments sparingly—only for a non-obvious _why_, never to narrate what the code does.
 - Keep tests focused on observable behavior: HTTP feature tests (`app.get`, `app.post`, etc.) with `client::fake()`, `app.swap_as(...)`, direct periodic job tests, and Docker integration tests for real infrastructure boundaries.
 
 ## Skills

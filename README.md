@@ -8,29 +8,29 @@ Compiles to a single high-performance native binary with embedded migrations, ty
 
 ## Ecosystem Replacement Matrix (`node-service-template` → Laravel Rust)
 
-| Concern | `node-service-template` (Node.js) | `laravel-rust-service-template` (Rust / Dec 2026) |
-|---|---|---|
-| Web Framework | Fastify 5 + `opinionated-machine` | **`laravel-rust` 0.1.4** (built on Tokio + Axum 0.8) |
-| DI Container | Awilix + `awilix-manager` | **Laravel Rust Container** (`#[singleton]`, `Inject<T>`, `app.swap(...)`) |
-| Config & Validation | `envase` + Zod 4 | **`#[derive(Section)]`** + **`#[laravel::input]`** (`Valid<T>`, `Sometimes<T>`) |
-| Database & Migrations | Drizzle ORM + PostgreSQL | **Laravel Rust Models (`#[model]`) + Rust Migrations (`tx.schema()`)** on SQLx (PostgreSQL + SQLite for fast tests, native UUIDv7 PKs) |
-| Shared API Contracts | `packages/api-contracts` | **`crates/api-contracts`** (`service-api-contracts` workspace crate) |
-| OpenAPI + Docs UI | `@fastify/swagger` + `@scalar/fastify-api-reference` | **`utoipa` 6** + **`utoipa-scalar` 0.4** (`/documentation` + `/documentation/internal`) |
-| Audience / Visibility | `apiVisibilityPlugin` (`x-api-audience`) | `resolve_api_audience` + `require_internal_audience` middleware + `User::into_dto(audience)` |
-| Auth (RS256 JWT) | `@fastify/jwt` + `jwtTokenPlugin` | **`jsonwebtoken` 12** (`rust_crypto`) + `verify_jwt` middleware |
-| Multi-tier Cache | `layered-loader` (FIFO + Redis + Pub/Sub) | **`UserLoader`** (`moka` L1 + `laravel::redis` L2 + Redis Pub/Sub invalidation) |
-| Background Job Queue | `bullmq` (Node.js) | **`bullmq-official` 1.5** (`bullmq` crate — identical Lua scripts & Redis format, 100% cross-language wire compatible with Node.js BullMQ) |
-| Scheduled Jobs + Locks | `toad-scheduler` + `redis-semaphore` | **Laravel Rust `#[schedule::tasks]`** + **`laravel::cache::lock`** atomic locks |
-| RabbitMQ Consumer/Pub | `@message-queue-toolkit/amqp` (`amqplib`) | **`lapin` 4.13** (`PermissionConsumer` + `PermissionPublisher` with `retryLater` requeue) |
-| AWS SNS / SQS | `@message-queue-toolkit/sns` + `sqs` | **`aws-sdk-sns` + `aws-sdk-sqs`** (locate-only topic/queue/subscription + `FilterPolicy`) |
-| Outgoing HTTP Client | `@lokalise/backend-http-client` (`undici`) | **Laravel Rust `laravel::http::client`** (exponential backoff retries, W3C traceparent, `client::fake()`) |
-| Logging & Request ID | Pino + `requestContextProviderPlugin` | **Laravel Rust `tracing`** (JSON/text, automatic `X-Request-Id` & `laravel::context`) |
-| OpenTelemetry | `@opentelemetry/*` | **Laravel Rust `opentelemetry` feature** (built-in OTLP traces for HTTP, SQL, Redis, jobs, CLI) |
-| Prometheus Metrics | `fastify-metrics` + `@prometheus-io/client` | **`metrics` 0.25** + **`metrics-exporter-prometheus` 0.19** (`/metrics`) |
-| Continuous Profiling | `@lokalise/pyroscope-profiling` | **`pyroscope` 2.1** (`backend-pprof-rs`, disabled in tests) |
-| Error Reporting / Analytics | Bugsnag + Amplitude plugins | `BugsnagReporter` (async HTTP) + `AmplitudeClient` trait (`HttpAmplitudeClient` / `FakeAmplitude`) |
-| CLI Commands | `scripts/cmd/*` + `cliCommandWrapper` | **Laravel Rust `#[command("...")]`** (`clap`-powered, signal trapping via `console.trap_shutdown()`) |
-| Testing | Vitest + `TestContext` | **`#[laravel::test]`** + `refresh_database()` + `client::fake()` + `app.swap(...)` |
+| Concern                     | `node-service-template` (Node.js)                    | `laravel-rust-service-template` (Rust / Dec 2026)                                                                                          |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web Framework               | Fastify 5 + `opinionated-machine`                    | **`laravel-rust` 0.1.4** (built on Tokio + Axum 0.8)                                                                                       |
+| DI Container                | Awilix + `awilix-manager`                            | **Laravel Rust Container** (`#[singleton]`, `Inject<T>`, `app.swap(...)`)                                                                  |
+| Config & Validation         | `envase` + Zod 4                                     | **`#[derive(Section)]`** + **`#[laravel::input]`** (`Valid<T>`, `Sometimes<T>`)                                                            |
+| Database & Migrations       | Drizzle ORM + PostgreSQL                             | **Laravel Rust Models (`#[model]`) + Rust Migrations (`tx.schema()`)** on SQLx (PostgreSQL + SQLite for fast tests, native UUIDv7 PKs)     |
+| Shared API Contracts        | `packages/api-contracts`                             | **`crates/api-contracts`** (`service-api-contracts` workspace crate)                                                                       |
+| OpenAPI + Docs UI           | `@fastify/swagger` + `@scalar/fastify-api-reference` | **`utoipa` 6** + **`utoipa-scalar` 0.4** (`/documentation` + `/documentation/internal`)                                                    |
+| Audience / Visibility       | `apiVisibilityPlugin` (`x-api-audience`)             | `resolve_api_audience` + `require_internal_audience` middleware + `User::into_dto(audience)`                                               |
+| Auth (RS256 JWT)            | `@fastify/jwt` + `jwtTokenPlugin`                    | **`jsonwebtoken` 12** (`rust_crypto`) + `verify_jwt` middleware                                                                            |
+| Multi-tier Cache            | `layered-loader` (FIFO + Redis + Pub/Sub)            | **`UserLoader`** (`moka` L1 + `laravel::redis` L2 + Redis Pub/Sub invalidation)                                                            |
+| Background Job Queue        | `bullmq` (Node.js)                                   | **`bullmq-official` 1.5** (`bullmq` crate — identical Lua scripts & Redis format, 100% cross-language wire compatible with Node.js BullMQ) |
+| Scheduled Jobs + Locks      | `toad-scheduler` + `redis-semaphore`                 | **Laravel Rust `#[schedule::tasks]`** + **`laravel::cache::lock`** atomic locks                                                            |
+| RabbitMQ Consumer/Pub       | `@message-queue-toolkit/amqp` (`amqplib`)            | **`lapin` 4.13** (`PermissionConsumer` + `PermissionPublisher` with `retryLater` requeue)                                                  |
+| AWS SNS / SQS               | `@message-queue-toolkit/sns` + `sqs`                 | **`aws-sdk-sns` + `aws-sdk-sqs`** (locate-only topic/queue/subscription + `FilterPolicy`)                                                  |
+| Outgoing HTTP Client        | `@lokalise/backend-http-client` (`undici`)           | **Laravel Rust `laravel::http::client`** (exponential backoff retries, W3C traceparent, `client::fake()`)                                  |
+| Logging & Request ID        | Pino + `requestContextProviderPlugin`                | **Laravel Rust `tracing`** (JSON/text, automatic `X-Request-Id` & `laravel::context`)                                                      |
+| OpenTelemetry               | `@opentelemetry/*`                                   | **Laravel Rust `opentelemetry` feature** (built-in OTLP traces for HTTP, SQL, Redis, jobs, CLI)                                            |
+| Prometheus Metrics          | `fastify-metrics` + `@prometheus-io/client`          | **`metrics` 0.25** + **`metrics-exporter-prometheus` 0.19** (`/metrics`)                                                                   |
+| Continuous Profiling        | `@lokalise/pyroscope-profiling`                      | **`pyroscope` 2.1** (`backend-pprof-rs`, disabled in tests)                                                                                |
+| Error Reporting / Analytics | Bugsnag + Amplitude plugins                          | `BugsnagReporter` (async HTTP) + `AmplitudeClient` trait (`HttpAmplitudeClient` / `FakeAmplitude`)                                         |
+| CLI Commands                | `scripts/cmd/*` + `cliCommandWrapper`                | **Laravel Rust `#[command("...")]`** (`clap`-powered, signal trapping via `console.trap_shutdown()`)                                       |
+| Testing                     | Vitest + `TestContext`                               | **`#[laravel::test]`** + `refresh_database()` + `client::fake()` + `app.swap(...)`                                                         |
 
 ---
 
@@ -113,7 +113,7 @@ cargo run --bin service
 - **Readiness:** `GET http://localhost:3000/health`
 - **Prometheus Metrics:** `GET http://localhost:3000/metrics`
 - **Public Scalar API Reference:** `http://localhost:3000/documentation`
-- **Internal Scalar API Reference** *(non-production only)*: `http://localhost:3000/documentation/internal`
+- **Internal Scalar API Reference** _(non-production only)_: `http://localhost:3000/documentation/internal`
 
 ### 4. Run Background Consumers & Scheduler
 
