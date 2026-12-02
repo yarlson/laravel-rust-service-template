@@ -16,7 +16,7 @@ Compiles to a single high-performance native binary with embedded migrations, ty
 | Database & Migrations | Drizzle ORM + PostgreSQL | **Laravel Rust Models (`#[model]`) + Rust Migrations (`tx.schema()`)** on SQLx (PostgreSQL + SQLite for fast tests, native UUIDv7 PKs) |
 | Shared API Contracts | `packages/api-contracts` | **`crates/api-contracts`** (`service-api-contracts` workspace crate) |
 | OpenAPI + Docs UI | `@fastify/swagger` + `@scalar/fastify-api-reference` | **`utoipa` 6** + **`utoipa-scalar` 0.4** (`/documentation` + `/documentation/internal`) |
-| Audience / Visibility | `apiVisibilityPlugin` (`x-api-audience`) | `resolve_api_audience` + `require_internal_audience` middleware + `User::to_dto(audience)` |
+| Audience / Visibility | `apiVisibilityPlugin` (`x-api-audience`) | `resolve_api_audience` + `require_internal_audience` middleware + `User::into_dto(audience)` |
 | Auth (RS256 JWT) | `@fastify/jwt` + `jwtTokenPlugin` | **`jsonwebtoken` 12** (`rust_crypto`) + `verify_jwt` middleware |
 | Multi-tier Cache | `layered-loader` (FIFO + Redis + Pub/Sub) | **`UserLoader`** (`moka` L1 + `laravel::redis` L2 + Redis Pub/Sub invalidation) |
 | Background Job Queue | `bullmq` (Node.js) | **`bullmq-official` 1.5** (`bullmq` crate — identical Lua scripts & Redis format, 100% cross-language wire compatible with Node.js BullMQ) |
@@ -37,7 +37,10 @@ Compiles to a single high-performance native binary with embedded migrations, ty
 ## Repository Structure
 
 ```text
-Cargo.toml                          Cargo workspace root (edition 2024, rust-version 1.99)
+AGENTS.md / CLAUDE.md               Agent conventions & workspace command guide
+.agents/skills/                     Domain-adapted skills (Laravel Rust, testing, messaging)
+Cargo.toml                          Cargo workspace root (edition 2024, rust-version 1.99, strict workspace lints)
+clippy.toml                         Clippy config (no unwrap/expect in production; allowed in tests)
 rust-toolchain.toml                 Pins Rust 1.100.1 + clippy + rustfmt
 crates/api-contracts/               Publishable DTOs, error payloads, audience types, OpenAPI schemas
 apps/service/

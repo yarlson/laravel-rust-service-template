@@ -1,63 +1,148 @@
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
-permissions:
-  contents: read
+# Deny all GITHUB_TOKEN permissions by default; each job grants only what it needs.
+permissions: {}
+
+# Cancel superseded PR runs immediately, but never cancel pushes to `main`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Shared Cargo settings ensure consistent fingerprints across jobs that share a cache key.
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 10
+  RUST_BACKTRACE: 1
 
 jobs:
-  check-and-test:
+  fmt:
+    name: Format
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: 1.100.1
-          components: clippy, rustfmt
-
-      - uses: Swatinem/rust-cache@v2
+          components: rustfmt
 
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+  lint-and-docs:
+    name: Clippy & Rustdoc
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.1
+          components: clippy
+
+      # 2-way cache with cache-poisoning protection:
+      # - `main` pushes update the shared baseline cache readable by `main` and all PRs.
+      # - Same-repo PRs restore from their PR scope -> `main`, and save only to their
+      #   isolated `refs/pull/<n>/merge` scope (cannot pollute `main` or other PRs).
+      # - Fork PRs and manual dispatches are strictly read-only (`save-if: false`).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: lint-doc
+          save-if: >-
+            ${{
+              (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+              (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+            }}
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-      - name: Documentation
+      - name: Rustdoc
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --workspace --no-deps --locked
 
-      - name: Unit & Feature Tests
-        run: cargo test --workspace --locked
-
-  docker-integration-tests:
+  test:
+    name: Unit, Feature & Doc Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: 1.100.1
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test-suite
+          save-if: >-
+            ${{
+              (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+              (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+            }}
+
+      - name: Run unit, feature, and doc tests
+        run: cargo test --workspace --locked
+
+  docker-integration-tests:
+    name: Docker Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.1
+
+      # Read-only consumer of the `test-suite` cache populated by the `test` job:
+      # avoids duplicating ~1.5 GB of compiled dependencies and prevents cache write races.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test-suite
+          save-if: false
 
       - name: Start local Docker infrastructure stack
         working-directory: apps/service
         run: docker compose up -d --wait
 
-      - name: Run full Postgres/Redis/BullMQ/RabbitMQ/Fauxqs integration tests
+      - name: Run Postgres, Redis, BullMQ, RabbitMQ, and Fauxqs integration tests
         env:
           DB_CONNECTION: postgres
           DATABASE_URL: postgresql://serviceuser:pass@127.0.0.1:5432/service_db_test
           REDIS_URL: redis://:sOmE_sEcUrE_pAsS@127.0.0.1:6379
           CACHE_STORE: redis
           RUN_DOCKER_INTEGRATION_TESTS: "1"
-        run: cargo test --workspace -- --ignored --test-threads=1 --nocapture
+        run: >-
+          cargo test --package laravel-rust-service-template --test docker_integrations --locked
+          -- --ignored --test-threads=1 --nocapture
 
       - name: Stop Docker infrastructure stack
         if: always()
