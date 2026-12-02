@@ -147,6 +147,17 @@ jobs:
           toolchain: 1.100.1
           components: clippy
 
+      # Remove any preinstalled runner toolchains so Swatinem/rust-cache hashes only our
+      # pinned toolchain (prevents cache misses during GitHub runner image rollouts).
+      - name: Normalize installed Rust toolchains
+        run: |
+          active="$(rustup show active-toolchain | awk '{print $1}')"
+          for tc in $(rustup toolchain list | awk '{print $1}'); do
+            if [[ "$tc" != "$active" ]]; then
+              rustup toolchain uninstall "$tc"
+            fi
+          done
+
       # 2-way cache with cache-poisoning protection:
       # - `main` pushes update the shared baseline cache readable by `main` and all PRs.
       # - Same-repo PRs restore from their PR scope -> `main`, and save only to their
@@ -186,6 +197,15 @@ jobs:
         with:
           toolchain: 1.100.1
 
+      - name: Normalize installed Rust toolchains
+        run: |
+          active="$(rustup show active-toolchain | awk '{print $1}')"
+          for tc in $(rustup toolchain list | awk '{print $1}'); do
+            if [[ "$tc" != "$active" ]]; then
+              rustup toolchain uninstall "$tc"
+            fi
+          done
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: test-suite
@@ -214,6 +234,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: 1.100.1
+
+      - name: Normalize installed Rust toolchains
+        run: |
+          active="$(rustup show active-toolchain | awk '{print $1}')"
+          for tc in $(rustup toolchain list | awk '{print $1}'); do
+            if [[ "$tc" != "$active" ]]; then
+              rustup toolchain uninstall "$tc"
+            fi
+          done
 
       # Read-only consumer of the `test-suite` cache populated by the `test` job:
       # avoids duplicating ~1.5 GB of compiled dependencies and prevents cache write races.
