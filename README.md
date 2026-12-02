@@ -170,3 +170,9 @@ Measured sequentially on an **Apple M1 Pro (10 cores, 32 GB RAM, macOS arm64)** 
 | **S4 `PATCH /users/:id`** _(JWT + PG `UPDATE` + Redis inval., c=32)_ | **6,026 RPS** (362K RPM), p50 **4.97 ms**, p99 **10.44 ms**, CPU 182.2%, RSS **51.5 MB** | 4,109 RPS (247K RPM), p50 7.14 ms, p99 18.24 ms, CPU 101.5%, RSS 453.7 MB | **1.47× RPS, 8.8× less RAM** |
 
 > Single-core RS256-heavy read efficiency is comparable (`8,234` vs `8,534 RPS/core`), while a single Rust process scales across cores within **58 MB RSS** to reach **2.01M RPM** — matching that throughput with Node.js requires **4 pods (~2.16 GB RSS)**, a **~37× memory reduction** at equal throughput.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
