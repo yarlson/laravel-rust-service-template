@@ -23,8 +23,95 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
+  changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      fmt: ${{ steps.resolve.outputs.fmt }}
+      lint_docs: ${{ steps.resolve.outputs.lint_docs }}
+      test: ${{ steps.resolve.outputs.test }}
+      docker: ${{ steps.resolve.outputs.docker }}
+    steps:
+      # On pull_request, dorny/paths-filter queries the GitHub API directly (no checkout needed).
+      # On push, full history lets paths-filter diff multi-commit pushes without persisted tokens.
+      - if: github.event_name == 'push'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: filter
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            fmt:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'rustfmt.toml'
+              - '.github/workflows/ci.yml'
+              - 'crates/**/*.rs'
+              - 'apps/**/*.rs'
+            lint_docs:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'clippy.toml'
+              - '.github/workflows/ci.yml'
+              - 'crates/**'
+              - 'apps/service/Cargo.toml'
+              - 'apps/service/build.rs'
+              - 'apps/service/src/**'
+              - 'apps/service/database/**'
+              - 'apps/service/tests/**'
+            test:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/ci.yml'
+              - 'crates/**'
+              - 'apps/service/Cargo.toml'
+              - 'apps/service/build.rs'
+              - 'apps/service/src/**'
+              - 'apps/service/database/**'
+              - 'apps/service/.env.testing'
+              - 'apps/service/tests/**'
+            docker:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - '.github/workflows/ci.yml'
+              - 'apps/service/Cargo.toml'
+              - 'apps/service/build.rs'
+              - 'apps/service/src/**'
+              - 'apps/service/database/**'
+              - 'apps/service/tests/docker_integrations.rs'
+              - 'apps/service/docker-compose.yml'
+              - 'apps/service/scripts/**'
+
+      - id: resolve
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "fmt=true" >> "$GITHUB_OUTPUT"
+            echo "lint_docs=true" >> "$GITHUB_OUTPUT"
+            echo "test=true" >> "$GITHUB_OUTPUT"
+            echo "docker=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fmt=${{ steps.filter.outputs.fmt }}" >> "$GITHUB_OUTPUT"
+            echo "lint_docs=${{ steps.filter.outputs.lint_docs }}" >> "$GITHUB_OUTPUT"
+            echo "test=${{ steps.filter.outputs.test }}" >> "$GITHUB_OUTPUT"
+            echo "docker=${{ steps.filter.outputs.docker }}" >> "$GITHUB_OUTPUT"
+          fi
+
   fmt:
     name: Format
+    needs: changes
+    if: needs.changes.outputs.fmt == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -44,6 +131,8 @@ jobs:
 
   lint-and-docs:
     name: Clippy & Rustdoc
+    needs: changes
+    if: needs.changes.outputs.lint_docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -82,6 +171,8 @@ jobs:
 
   test:
     name: Unit, Feature & Doc Tests
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -109,6 +200,8 @@ jobs:
 
   docker-integration-tests:
     name: Docker Integration Tests
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -148,3 +241,25 @@ jobs:
         if: always()
         working-directory: apps/service
         run: docker compose down -v
+
+  # Single stable required status check for branch protection even when jobs are path-skipped.
+  ci-gate:
+    name: CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [changes, fmt, lint-and-docs, test, docker-integration-tests]
+    steps:
+      - name: Verify all required jobs succeeded or were skipped
+        run: |
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.fmt.result }}" \
+            "${{ needs.lint-and-docs.result }}" \
+            "${{ needs.test.result }}" \
+            "${{ needs.docker-integration-tests.result }}"; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "CI gate failed: job finished with '$result'"
+              exit 1
+            fi
+          done
