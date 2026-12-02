@@ -1,0 +1,11 @@
+target/
+.git/
+.github/
+.gitignore
+.DS_Store
+**/.env*
+apps/*/storage/logs/
+apps/*/storage/app/
+apps/*/scripts/keys/
+docs/
+README.md

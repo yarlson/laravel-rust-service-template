@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --locked
+
+      - name: Unit & Feature Tests
+        run: cargo test --workspace --locked
+
+  docker-integration-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Start local Docker infrastructure stack
+        working-directory: apps/service
+        run: docker compose up -d --wait
+
+      - name: Run full Postgres/Redis/BullMQ/RabbitMQ/Fauxqs integration tests
+        env:
+          DB_CONNECTION: postgres
+          DATABASE_URL: postgresql://serviceuser:pass@127.0.0.1:5432/service_db_test
+          REDIS_URL: redis://:sOmE_sEcUrE_pAsS@127.0.0.1:6379
+          CACHE_STORE: redis
+          RUN_DOCKER_INTEGRATION_TESTS: "1"
+        run: cargo test --workspace -- --ignored --test-threads=1 --nocapture
+
+      - name: Stop Docker infrastructure stack
+        if: always()
+        working-directory: apps/service
+        run: docker compose down -v

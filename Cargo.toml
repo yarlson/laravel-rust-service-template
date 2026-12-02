@@ -1,0 +1,69 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/api-contracts",
+    "apps/service",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+
+[workspace.dependencies]
+async-trait = "0.1"
+aws-config = { version = "1.8", features = ["behavior-version-latest"] }
+aws-sdk-sns = "1"
+aws-sdk-sqs = "1.115"
+bullmq = { version = "1.5", package = "bullmq-official" }
+futures-util = "0.3"
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
+lapin = "4.13"
+laravel-rust = { version = "0.1.4", default-features = false, features = [
+    "database-postgres",
+    "database-sqlite",
+    "redis",
+    "sqs",
+    "opentelemetry",
+] }
+metrics = "0.25"
+metrics-exporter-prometheus = "0.19"
+mimalloc = "0.1"
+moka = { version = "0.12", features = ["future"] }
+pyroscope = { version = "2.1", default-features = false, features = ["rustls-tls", "backend-pprof-rs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+service-api-contracts = { path = "crates/api-contracts" }
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+utoipa = { version = "6", features = ["uuid", "yaml"] }
+utoipa-scalar = "0.4"
+uuid = { version = "1", features = ["v7", "serde"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[workspace.lints.rust]
+future_incompatible = { level = "warn", priority = -1 }
+nonstandard_style = { level = "warn", priority = -1 }
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+redundant_clone = "warn"
+needless_collect = "warn"
+manual_while_let_some = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+# Module-qualified domain types (e.g. `users::UserService`) intentionally mirror node-service-template.
+module_name_repetitions = "allow"
+# Framework `#[laravel::test]`, `#[singleton]`, and `#[command]` macros generate helper signatures.
+missing_panics_doc = "allow"
+

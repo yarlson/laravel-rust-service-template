@@ -1,0 +1,46 @@
+[package]
+name = "laravel-rust-service-template"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# Keep `app` as the library name per Laravel for Rust conventions.
+[lib]
+name = "app"
+
+[[bin]]
+name = "service"
+path = "src/main.rs"
+
+[dependencies]
+async-trait = { workspace = true }
+aws-config = { workspace = true }
+aws-sdk-sns = { workspace = true }
+aws-sdk-sqs = { workspace = true }
+bullmq = { workspace = true }
+futures-util = { workspace = true }
+jsonwebtoken = { workspace = true }
+lapin = { workspace = true }
+laravel-rust = { workspace = true }
+metrics = { workspace = true }
+metrics-exporter-prometheus = { workspace = true }
+mimalloc = { workspace = true }
+moka = { workspace = true }
+pyroscope = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+service-api-contracts = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+utoipa-scalar = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

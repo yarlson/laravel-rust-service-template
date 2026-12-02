@@ -1,0 +1,12 @@
+/target
+**/*.rs.bk
+*.local
+.env
+.env.*.local
+apps/*/openApiSpec.yaml
+apps/*/serviceSpec.yaml
+apps/*/scripts/keys/
+apps/*/storage/logs/*.log
+apps/*/storage/app/*.sqlite*
+coverage/
+.DS_Store
